@@ -1,5 +1,5 @@
 """
-config.py — Configurações globais do jogo (Integrante 1)
+config.py — Configurações globais do jogo (Integrante 1 + ajustes Integrante 2)
 
 Centraliza dimensões da janela, FPS, caminhos das imagens,
 limites de colisão das paredes do cenário e parâmetros do jogador.
@@ -66,7 +66,8 @@ INTERVALO_OBSERVACAO_IA = 0.30
 # ==============================================================================
 # Quando True, mostra na arena as animações prontas do Dragão, da Fiona e da Espada
 # como referência visual para os Integrantes 2 e 3 (pode alternar no jogo com a tecla P).
-MOSTRAR_PREVIEW_ENTIDADES = True
+# Deixado False por padrão para não duplicar Fiona e Espada gerenciadas em cenario.py.
+MOSTRAR_PREVIEW_ENTIDADES = False
 
 # ==============================================================================
 # PALETA DE CORES (UI / HUD / DEBUG)
