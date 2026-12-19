@@ -252,6 +252,7 @@ def main():
                     break
                 if tela_inicial.processar_evento(evento):
                     cenario.resetar(jogador)
+                    dragao.resetar()
                     estado_jogo = "JOGANDO"
 
             elif estado_jogo == "JOGANDO":
@@ -260,6 +261,7 @@ def main():
                         estado_jogo = "MENU"
                     elif evento.key == pygame.K_r:
                         cenario.resetar(jogador)
+                        dragao.resetar()
                     elif evento.key in (pygame.K_SPACE, pygame.K_j) and cenario.estado_partida == "JOGANDO":
                         tentar_atacar()
                     elif evento.key == pygame.K_p:
@@ -282,7 +284,7 @@ def main():
             if cenario.estado_partida == "JOGANDO":
                 teclas = pygame.key.get_pressed()
                 jogador.atualizar(dt, teclas, obstaculos=obstaculos)
-                cenario.atualizar(dt, jogador)
+                cenario.atualizar(dt, jogador, colisao_perigo=dragao.acertou(jogador.hitbox))
 
                 if mostrar_preview:
                     preview_equipe.atualizar(dt)
