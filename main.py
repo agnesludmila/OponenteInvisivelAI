@@ -47,6 +47,7 @@ from animacoes import (
     carregar_imagem,
 )
 from cenario import GerenciadorCenario
+from dragao import Dragao
 from jogador import Jogador
 from tela_inicial import TelaInicial
 
@@ -206,8 +207,9 @@ def main():
     # [Integrante 2] Obstáculos, espada, Fiona e estados gerenciados por `cenario`
     obstaculos = cenario.obstaculos
 
-    # [Integrante 3] Instância do Dragão (NPC): ex. dragao = Dragao(...)
-    # dragao = None
+    # [Integrante 3] Instância do Dragão (NPC)
+    dragao = Dragao()
+    DISTANCIA_ATAQUE_PROVISORIA = 260  # px: provisório até a IA decidir quando atacar
 
     # [Integrante 4 e 5] Instância do Agente Inteligente (agente_ia.py)
     # from agente_ia import AgenteIA
@@ -294,10 +296,18 @@ def main():
                     ultima_acao_ia = acao_atual
                     timer_observacao_ia = 0.0
 
-                # [Integrante 3 e 5] Quando o Dragão e a IA estiverem conectados:
-                # if dragao is not None and agente_ia is not None:
-                #     alvo = agente_ia.decidir(dragao.posicao, jogador.posicao)
-                #     dragao.atualizar(dt, alvo, obstaculos)
+                # [Integrante 3] Dragão: usa a IA quando ela existir;
+                # até lá, comportamento provisório (persegue e cospe fogo de perto)
+                if agente_ia is not None:
+                    alvo_dragao = agente_ia.decidir(dragao.posicao, jogador.posicao)
+                else:
+                    alvo_dragao = jogador.posicao
+
+                distancia = pygame.math.Vector2(jogador.posicao).distance_to(dragao.posicao)
+                if distancia < DISTANCIA_ATAQUE_PROVISORIA:
+                    dragao.atacar(jogador.posicao)
+
+                dragao.atualizar(dt, alvo_dragao, obstaculos)
             else:
                 cenario.atualizar(dt, jogador)
 
@@ -313,6 +323,7 @@ def main():
             # Ordenação por Y (visão top-down 3/4: quem está mais abaixo aparece na frente)
             fila_desenho = [(jogador.hitbox.bottom, lambda s: jogador.desenhar(s, debug=modo_debug))]
             fila_desenho.extend(cenario.coletar_desenhos())
+            fila_desenho.extend(dragao.coletar_desenhos(debug=modo_debug))
             if mostrar_preview:
                 fila_desenho.extend(preview_equipe.coletar_desenhos())
 
