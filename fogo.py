@@ -11,8 +11,8 @@ import pygame
 from config import AREA_JOGAVEL, COR_VERMELHO_DRAGAO
 from animacoes import Animacao, ControladorAnimacoes, carregar_sequencia_frames
 
-VELOCIDADE_FOGO = 260.0   # pixels por segundo
-ALTURA_VOO = 34           # px: desenha a bola acima da hitbox (altura da boca do dragão)
+VELOCIDADE_FOGO = 360.0  # pixels por segundo
+ALTURA_VOO = 34  # px: desenha a bola acima da hitbox (altura da boca do dragão)
 
 # Os frames são carregados só uma vez e compartilhados por todas as bolas de fogo
 _frames_fogo = None
@@ -67,7 +67,12 @@ class ProjetilFogo:
     def coletar_desenhos(self, debug=False):
         def _desenhar(tela):
             img = self.animacoes.imagem_atual()
-            tela.blit(img, img.get_rect(center=(self.hitbox.centerx, self.hitbox.centery - ALTURA_VOO)))
+            tela.blit(
+                img,
+                img.get_rect(
+                    center=(self.hitbox.centerx, self.hitbox.centery - ALTURA_VOO)
+                ),
+            )
             if debug:
                 pygame.draw.rect(tela, COR_VERMELHO_DRAGAO, self.hitbox, 1)
 

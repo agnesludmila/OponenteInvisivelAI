@@ -22,11 +22,14 @@ from fogo import ProjetilFogo
 # ==============================================================================
 # PARÂMETROS DO DRAGÃO (o Integrante 5 pode calibrar aqui)
 # ==============================================================================
-VELOCIDADE_DRAGAO = 140.0                    # pixels por segundo
+VELOCIDADE_DRAGAO = 180.0  # pixels por segundo
 POSICAO_INICIAL_DRAGAO = (LARGURA_TELA - 150, 180)
-DISTANCIA_CHEGOU = 6                         # px: perto disso, considera que chegou no ponto-alvo
-COOLDOWN_FOGO = 1.2                          # segundos entre um disparo e outro
-FRAME_DISPARO = 2                            # frame da animação em que o fogo sai da boca
+DISTANCIA_CHEGOU = 6  # px: perto disso, considera que chegou no ponto-alvo
+COOLDOWN_FOGO = 1.2  # segundos entre um disparo e outro
+FRAME_DISPARO = 2  # frame da animação em que o fogo sai da boca
+VIDA_MAX_DRAGAO = 3
+TEMPO_ATORDOADO = 0.65  # segundos parado ao levar golpe
+TEMPO_INVULNERABILIDADE = 1.60  # segundos invulnerável para se reposicionar
 
 # Converte a direção em texto (contrato da IA) em vetor
 DIRECOES = {
@@ -141,7 +144,10 @@ class Dragao:
     def _atualizar_ataque(self, dt):
         """Enquanto ataca, o dragão fica parado e solta o fogo no frame certo."""
         self.animacoes.atualizar(dt)
-        if not self._ja_disparou and self.animacoes.animacao_ativa.indice_atual >= FRAME_DISPARO:
+        if (
+            not self._ja_disparou
+            and self.animacoes.animacao_ativa.indice_atual >= FRAME_DISPARO
+        ):
             self._disparar_fogo()
             self._ja_disparou = True
         if self.animacoes.terminou:
@@ -253,10 +259,19 @@ class Dragao:
 
     def coletar_desenhos(self, debug=False):
         """Retorna tuplas (y_ordenacao, funcao_desenho), no mesmo padrão do cenario.py."""
+
         def _desenhar(tela):
-            tela.blit(self._sombra, self._sombra.get_rect(center=(self.hitbox.centerx, self.hitbox.bottom - 4)))
+            tela.blit(
+                self._sombra,
+                self._sombra.get_rect(
+                    center=(self.hitbox.centerx, self.hitbox.bottom - 4)
+                ),
+            )
             img = self.animacoes.imagem_atual()
-            tela.blit(img, img.get_rect(midbottom=(self.hitbox.centerx, self.hitbox.bottom + 10)))
+            tela.blit(
+                img,
+                img.get_rect(midbottom=(self.hitbox.centerx, self.hitbox.bottom + 10)),
+            )
             if debug:
                 pygame.draw.rect(tela, COR_VERMELHO_DRAGAO, self.hitbox, 2)
 

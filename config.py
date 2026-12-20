@@ -29,9 +29,9 @@ TITULO_JANELA = "Oponente Invisível — Resgate no Castelo"
 # ==============================================================================
 # Área interna onde os pés dos personagens podem caminhar livremente.
 PAREDE_ESQUERDA = 36
-PAREDE_DIREITA = LARGURA_TELA - 36      # 988
-PAREDE_TOPO = 110                       # Logo abaixo da parede superior com tochas
-PAREDE_BASE = ALTURA_TELA - 34          # 542
+PAREDE_DIREITA = LARGURA_TELA - 36  # 988
+PAREDE_TOPO = 110  # Logo abaixo da parede superior com tochas
+PAREDE_BASE = ALTURA_TELA - 34  # 542
 
 AREA_JOGAVEL = pygame.Rect(
     PAREDE_ESQUERDA,
@@ -42,17 +42,21 @@ AREA_JOGAVEL = pygame.Rect(
 
 # Retângulos sólidos das 4 muralhas externas (útil para colisões do Dragão e projéteis)
 PAREDES_CENARIO = [
-    pygame.Rect(0, 0, LARGURA_TELA, PAREDE_TOPO),                                 # Parede superior
-    pygame.Rect(0, PAREDE_BASE, LARGURA_TELA, ALTURA_TELA - PAREDE_BASE),         # Parede inferior
-    pygame.Rect(0, 0, PAREDE_ESQUERDA, ALTURA_TELA),                              # Parede esquerda
-    pygame.Rect(PAREDE_DIREITA, 0, LARGURA_TELA - PAREDE_DIREITA, ALTURA_TELA),   # Parede direita
+    pygame.Rect(0, 0, LARGURA_TELA, PAREDE_TOPO),  # Parede superior
+    pygame.Rect(
+        0, PAREDE_BASE, LARGURA_TELA, ALTURA_TELA - PAREDE_BASE
+    ),  # Parede inferior
+    pygame.Rect(0, 0, PAREDE_ESQUERDA, ALTURA_TELA),  # Parede esquerda
+    pygame.Rect(
+        PAREDE_DIREITA, 0, LARGURA_TELA - PAREDE_DIREITA, ALTURA_TELA
+    ),  # Parede direita
 ]
 
 # ==============================================================================
 # JOGADOR (OGRO / SHREK)
 # ==============================================================================
-VELOCIDADE_JOGADOR = 240.0   # pixels por segundo (movimentação livre)
-COOLDOWN_ATAQUE = 0.45       # tempo mínimo entre ataques (segundos)
+VELOCIDADE_JOGADOR = 240.0  # pixels por segundo (movimentação livre)
+COOLDOWN_ATAQUE = 0.45  # tempo mínimo entre ataques (segundos)
 POSICAO_INICIAL_JOGADOR = (LARGURA_TELA // 2, ALTURA_TELA - 110)
 
 # ==============================================================================
@@ -60,6 +64,16 @@ POSICAO_INICIAL_JOGADOR = (LARGURA_TELA // 2, ALTURA_TELA - 110)
 # ==============================================================================
 # Intervalo em segundos para enviar a ação discretizada do jogador para agente.observar()
 INTERVALO_OBSERVACAO_IA = 0.30
+
+# Intervalo em segundos para a IA recalcular o plano do Dragão (evita "tremor" a 60 FPS)
+INTERVALO_DECISAO_IA = 0.25
+
+# Parâmetros de calibração da IA (Integrante 5)
+IA_JANELA_MEMORIA = 30
+IA_TAXA_EXPLORACAO = 0.10
+IA_MARGEM_ERRO = 0.08
+IA_PASSO_PROJECAO = 52.0  # px à frente onde a IA tenta interceptar o jogador
+IA_RAIO_ATAQUE = 260.0  # distância em px para o Dragão cuspir fogo
 
 # ==============================================================================
 # OPÇÕES DE DESENVOLVIMENTO / PREVIEW PARA A EQUIPE
