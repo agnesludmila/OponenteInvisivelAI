@@ -1,11 +1,5 @@
 """
-cenario.py — Mapa, itens e gerenciamento de estados (Integrante 2)
-
-Responsabilidades:
-  - Construir o layout da fase (obstáculos/colunas dentro da AREA_JOGAVEL)
-  - Posicionar e gerenciar a coleta da espada (habilita o ataque do jogador)
-  - Posicionar a Fiona e verificar a condição de vitória
-  - Gerenciar regras de derrota (gancho para Dragão/projéteis) e reinício rápido
+cenario.py — Mapa, itens e gerenciamento de estados
 """
 
 import pygame

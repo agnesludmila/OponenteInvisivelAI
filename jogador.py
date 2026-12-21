@@ -1,13 +1,5 @@
 """
-jogador.py — Classe do Jogador / Ogro (Integrante 1 + ajustes Integrante 2)
-
-Responsabilidades:
-  - Leitura do teclado (WASD / Setas para movimentação livre; Espaço ou J para atacar)
-  - Movimentação contínua com normalização diagonal (Vector2 + delta time)
-  - Colisão suave por eixos (X e Y) contra as muralhas do cenário e obstáculos (Integrante 2)
-  - Controle das animações (idle, walk_front, walk_back, attack)
-  - Discretização da ação atual ('CIMA', 'BAIXO', 'ESQUERDA', 'DIREITA', 'PARADO')
-    para alimentar agente.observar(acao_jogador, pos_jogador) (Integrantes 4 e 5)
+jogador.py — Classe do Jogador / Ogro 
 """
 
 import pygame

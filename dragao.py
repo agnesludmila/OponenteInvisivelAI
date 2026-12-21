@@ -1,17 +1,6 @@
 """
-dragao.py — Corpo e ações do NPC / Dragão (Integrante 3)
+dragao.py — Corpo e ações do NPC / Dragão
 
-Responsabilidades:
-- Movimentação do Dragão pelo mapa (livre, com delta time)
-- Colisão com as muralhas (AREA_JOGAVEL) e com as colunas (obstáculos)
-- Ataque: disparo de bolas de fogo (fogo.py) com cooldown
-- Execução dos comandos recebidos da IA:
-        dragao.atualizar(dt, alvo, obstaculos)
-    onde `alvo` pode ser:
-- uma direção: "CIMA", "BAIXO", "ESQUERDA", "DIREITA" ou "PARADO"
-- um ponto-alvo: (x, y)
-- None (fica parado)
-    e dragao.atacar(alvo) dispara fogo na direção/ponto indicado.
 """
 
 import pygame
@@ -20,7 +9,7 @@ from animacoes import carregar_animacoes_dragao
 from fogo import ProjetilFogo
 
 # ==============================================================================
-# PARÂMETROS DO DRAGÃO (o Integrante 5 pode calibrar aqui)
+# PARÂMETROS DO DRAGÃO
 # ==============================================================================
 VELOCIDADE_DRAGAO = 180.0  # pixels por segundo
 POSICAO_INICIAL_DRAGAO = (LARGURA_TELA - 150, 180)

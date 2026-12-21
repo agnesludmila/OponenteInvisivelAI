@@ -91,6 +91,7 @@ def astar_proximo_passo(
     if not livre(destino):
         return origem
 
+    # Monta a fila de quadradinhos a testar e anota de onde veio cada um e quantos passos custou.
     fila: List[Tuple[float, GridPos]] = [(0.0, origem)]
     veio_de: Dict[GridPos, Optional[GridPos]] = {origem: None}
     custo_g: Dict[GridPos, float] = {origem: 0.0}
@@ -98,6 +99,7 @@ def astar_proximo_passo(
     while fila:
         _, atual = heapq.heappop(fila)
         if atual == destino:
+            # Reconstrói o caminho de trás pra frente e devolve só o próximo quadradinho para andar.
             caminho: List[GridPos] = []
             passo: Optional[GridPos] = atual
             while passo is not None:
@@ -114,6 +116,7 @@ def astar_proximo_passo(
             if novo_g < custo_g.get(viz, float("inf")):
                 veio_de[viz] = atual
                 custo_g[viz] = novo_g
+                # Estima o quanto falta andar somando distância na horizontal e na vertical.
                 h = abs(viz[0] - destino[0]) + abs(viz[1] - destino[1])
                 heapq.heappush(fila, (novo_g + h, viz))
 
@@ -193,6 +196,7 @@ class AgenteIA:
         # Recebe ação/posição, avalia o palpite anterior e atualiza o aprendizado.
         acao = normalizar_acao(acao_jogador)
 
+        # Confere se o palpite feito no turno passado bateu com o que o jogador fez agora.
         if self.ultima_previsao_acao is not None:
             self.avaliacoes += 1
             acertou = acao == self.ultima_previsao_acao
@@ -200,6 +204,7 @@ class AgenteIA:
                 self.acertos += 1
             self._atualizar_feedback(acertou, acao)
 
+        # Se o jogador ficou parado por vários turnos seguidos, reduz o peso para não viciar a memória.
         ultimas = list(self.historico_acoes)[-4:]
         peso = (
             0.25
@@ -214,6 +219,7 @@ class AgenteIA:
 
         self.frequencias[acao] += delta
 
+        # Anota o que o jogador costuma fazer depois da última ação (e depois da dupla de ações).
         if self.ultima_acao is not None:
             self.transicoes_1o[self.ultima_acao][acao] += delta
             if self.penultima_acao is not None:
@@ -227,6 +233,7 @@ class AgenteIA:
         self.penultima_acao = self.ultima_acao
         self.ultima_acao = acao
 
+        # Atualiza onde o jogador foi visto por último ou conta há quantos turnos ele sumiu.
         if pos_jogador is not None:
             self.ultima_pos_conhecida = self._restringir_arena(pos_jogador)
             self.historico_posicoes.append(self.ultima_pos_conhecida)
@@ -238,6 +245,7 @@ class AgenteIA:
         # Ajusta o peso da transição de 1ª ordem conforme acerto ou erro.
         if self.ultima_acao is None:
             return
+        # Em caso de erro, tira menos do que somaria no acerto para não esquecer padrões bons rápido.
         ajuste = self.limite_atualizacao if acertou else -self.limite_atualizacao * 0.5
         linha = self.transicoes_1o[self.ultima_acao]
         linha[acao_real] = max(0.0, linha[acao_real] + ajuste)
@@ -247,12 +255,14 @@ class AgenteIA:
         alpha = self.suavizacao_laplace
         n = len(ACOES_JOGADOR)
 
+        # Soma um valor base para nenhuma ação começar zerada nem causar divisão por zero.
         total_g = sum(self.frequencias.values())
         p_global = {
             a: (self.frequencias[a] + alpha) / (total_g + alpha * n)
             for a in ACOES_JOGADOR
         }
 
+        # Chance com base apenas na ação imediatamente anterior.
         if self.ultima_acao is not None:
             l1 = self.transicoes_1o[self.ultima_acao]
             t1 = sum(l1.values())
@@ -260,6 +270,7 @@ class AgenteIA:
         else:
             p_1 = p_global
 
+        # Chance com base nas duas últimas ações; se nunca viu essa dupla, usa a de 1 ação.
         if self.penultima_acao is not None and self.ultima_acao is not None:
             l2 = self.transicoes_2o.get((self.penultima_acao, self.ultima_acao))
             p_2 = (
@@ -273,6 +284,7 @@ class AgenteIA:
         else:
             p_2 = p_1
 
+        # Junta os três palpites dando mais peso ao que acabou de acontecer e normaliza para somar 1.
         combinada = {
             a: 0.50 * p_2[a] + 0.35 * p_1[a] + 0.15 * p_global[a] for a in ACOES_JOGADOR
         }
@@ -285,6 +297,7 @@ class AgenteIA:
         intencao = max(probs, key=probs.get)
         confianca = probs[intencao]
 
+        # Define um "desejo" simples do jogador conforme itens vistos ou tempo fora de vista.
         if "espada" in self.itens_observados:
             desejo = "enfrentar_ou_avancar"
         elif self.ticks_sem_visao >= 3:
@@ -303,6 +316,7 @@ class AgenteIA:
     def prever_posicao(self, pos_jogador: Optional[Pos]) -> Tuple[Pos, str]:
         # Projeta a próxima posição do jogador com pequeno erro opcional.
         intencao, _, _ = self.estimar_intencao()
+        # De vez em quando troca o palpite por uma direção aleatória para não adivinhar tudo.
         if self._rng.random() < self.margem_erro:
             intencao = self._rng.choice(ACOES_JOGADOR[:4])
 
@@ -310,6 +324,7 @@ class AgenteIA:
         if origem is None:
             return (0.0, 0.0), intencao
 
+        # Empurra a posição para frente na direção prevista e segura dentro da arena.
         dx, dy = VETORES_MOVIMENTO.get(intencao, (0, 0))
         alvo = (
             float(origem[0] + dx * self.passo_projecao),
@@ -319,6 +334,7 @@ class AgenteIA:
 
     def decidir(self, pos_npc: Pos, pos_jogador: Optional[Pos]) -> Dict[str, object]:
         # Escolhe o plano do NPC, direção, alvo e se deve atacar.
+        # Destrava a contagem de perda de visão de tempos em tempos para o NPC não ficar preso.
         self.ticks_sem_progresso += 1
         if self.ticks_sem_progresso >= self.limite_estagnacao:
             self.ticks_sem_progresso = 0
@@ -332,6 +348,7 @@ class AgenteIA:
         )
         _, confianca, estado_mental = self.estimar_intencao()
 
+        # Sem nenhuma posição conhecida do jogador, o NPC só patrulha parado.
         if ref_jogador is None:
             return {
                 "plano": "PATRULHAR",
@@ -353,6 +370,7 @@ class AgenteIA:
         )
         tem_espada = "espada" in self.itens_observados
 
+        # Dá uma nota para cada tática (re Recuar ganha mais força quando o jogador tem espada e está perto).
         utilidades = {
             "ATACAR": 1.25 if dist <= self.raio_ataque else 0.1,
             "INTERCEPTAR": 0.65 + 0.75 * confianca,
@@ -364,6 +382,7 @@ class AgenteIA:
             "RECUAR": 1.60 if (tem_espada and dist < self.raio_ataque * 0.75) else 0.1,
         }
 
+        # Na maior parte das vezes pega a melhor nota; às vezes testa outro plano para variar.
         if self._rng.random() < self.taxa_exploracao:
             plano = self._rng.choice(list(utilidades.keys()))
         else:
@@ -373,6 +392,7 @@ class AgenteIA:
             alvo = ref_jogador
             direcao = direcao_entre(pos_npc_segura, alvo)
         elif plano == "RECUAR":
+            # Manda o NPC para o lado oposto ao jogador para afastar-se.
             alvo = self._restringir_arena(
                 (
                     pos_npc_segura[0] + (pos_npc_segura[0] - ref_jogador[0]),
@@ -386,6 +406,7 @@ class AgenteIA:
         else:
             alvo = alvo_previsto
             if self.grid is not None:
+                # Converte posições em pixels para quadradinhos do mapa e pede só o próximo passo livre.
                 celula = max(1.0, float(self.tamanho_celula))
                 origem_g = (
                     int(round(pos_npc_segura[0] / celula)),
