@@ -1,24 +1,7 @@
 """
-main.py — Loop Principal do Jogo (Integrante 1 + integração Integrante 2)
+main.py — Loop Principal Integrado (Integrantes 1 a 5)
 
 Projeto: Oponente Invisível — NPC Adaptativo com Dedução de Intenções (UEPB / IA)
-
-O que já está pronto neste arquivo base (Integrante 1 + Integrante 2):
-  - Configuração da janela Pygame (1024x576, 60 FPS estáveis com delta time)
-  - Tela inicial em pixel art com botão PLAY
-  - Loop principal com máquina de estados ('MENU' -> 'JOGANDO') e estados da partida
-    ('JOGANDO', 'VENCEU', 'PERDEU') com reinício rápido pela tecla R
-  - Jogador (Ogro) com movimentação livre, bloqueio de ataque sem espada e colisões
-  - Sistema de animações já carregado para TODA a equipe (Ogro, Dragão, Fiona, Espada e Fogo)
-  - Ganchos comentados nos pontos exatos para os Integrantes 3, 4 e 5 plugarem seus módulos
-
-Controles atuais:
-  - WASD ou Setas : Mover o Ogro livremente
-  - Espaço ou J   : Atacar com a espada (requer espada coletada)
-  - R             : Reinício rápido da partida
-  - P             : Mostrar/ocultar preview animado do Dragão e fogo
-  - F3            : Mostrar/ocultar caixas de colisão (debug)
-  - ESC           : Voltar ao menu inicial (ou sair no menu)
 """
 
 import sys
@@ -30,150 +13,150 @@ from config import (
     COR_BRANCO,
     COR_DEBUG_PAREDE,
     COR_DOURADO,
-    COR_PRETO,
     COR_VERDE_OGRO,
     COR_VERMELHO_DRAGAO,
     FPS,
+    IA_JANELA_MEMORIA,
+    IA_MARGEM_ERRO,
+    IA_PASSO_PROJECAO,
+    IA_RAIO_ATAQUE,
+    IA_TAXA_EXPLORACAO,
+    INTERVALO_DECISAO_IA,
     INTERVALO_OBSERVACAO_IA,
     LARGURA_TELA,
-    MOSTRAR_PREVIEW_ENTIDADES,
+    PAREDE_BASE,
+    PAREDE_DIREITA,
+    PAREDE_ESQUERDA,
+    PAREDE_TOPO,
     TITULO_JANELA,
 )
-from animacoes import (
-    carregar_animacoes_dragao,
-    carregar_animacoes_espada,
-    carregar_animacoes_fiona,
-    carregar_animacoes_fogo,
-    carregar_imagem,
-)
+from agente_ia import AgenteIA
+from animacoes import carregar_imagem
 from cenario import GerenciadorCenario
 from dragao import Dragao
 from jogador import Jogador
 from tela_inicial import TelaInicial
 
 
-class PreviewEntidadesEquipe:
-    """
-    VITRINE DE APOIO PARA OS INTEGRANTES 2 e 3:
-    Mantém animadas na arena referências do Dragão e da bola de fogo
-    enquanto o módulo dedicado do NPC não é conectado.
-    """
-
-    def __init__(self):
-        self.anim_fiona = carregar_animacoes_fiona(escala=1.0)
-        self.anim_espada = carregar_animacoes_espada(escala=1.0)
-        self.anim_dragao = carregar_animacoes_dragao(escala=1.0)
-        self.anim_fogo = carregar_animacoes_fogo(escala=1.0)
-
-        # Posições ilustrativas na arena
-        self.pos_fiona = (LARGURA_TELA // 2, 165)
-        self.pos_espada = (175, 420)
-        self.pos_dragao = (LARGURA_TELA - 210, 260)
-
-        # Alternância demonstrativa do dragão (idle <-> attack_fire)
-        self._timer_demo_dragao = 0.0
-        self._fogo_ativo = False
-        self._fogo_pos = pygame.math.Vector2(self.pos_dragao[0], self.pos_dragao[1] + 24)
-
-        # Sombras no chão
-        self._sombra_pequena = pygame.Surface((40, 14), pygame.SRCALPHA)
-        pygame.draw.ellipse(self._sombra_pequena, (10, 12, 14, 110), (0, 0, 40, 14))
-
-        self._sombra_dragao = pygame.Surface((76, 22), pygame.SRCALPHA)
-        pygame.draw.ellipse(self._sombra_dragao, (10, 12, 14, 125), (0, 0, 76, 22))
-
-    def atualizar(self, dt):
-        self.anim_fiona.atualizar(dt)
-        self.anim_espada.atualizar(dt)
-        self.anim_dragao.atualizar(dt)
-
-        # Demonstração periódica do ataque de fogo do Dragão (a cada 3 segundos)
-        self._timer_demo_dragao += dt
-        if self.anim_dragao.estado_atual == "idle" and self._timer_demo_dragao >= 3.0:
-            self.anim_dragao.definir_estado("attack_fire", reiniciar=True)
-            self._timer_demo_dragao = 0.0
-            self._fogo_ativo = True
-            self._fogo_pos.update(self.pos_dragao[0], self.pos_dragao[1] + 28)
-        elif self.anim_dragao.estado_atual == "attack_fire" and self.anim_dragao.terminou:
-            self.anim_dragao.definir_estado("idle", reiniciar=True)
-
-        if self._fogo_ativo:
-            self.anim_fogo.atualizar(dt)
-            self._fogo_pos.y += 220.0 * dt
-            if self._fogo_pos.y > AREA_JOGAVEL.bottom - 10:
-                self._fogo_ativo = False
-
-    def coletar_desenhos(self):
-        """
-        Retorna uma lista de tuplas (y_ordenacao, funcao_desenho) para desenhar
-        tudo com profundidade top-down 3/4 correta em relação ao Jogador.
-        """
-        itens = []
-
-        # Dragão
-        def desenhar_dragao(tela):
-            tela.blit(self._sombra_dragao, self._sombra_dragao.get_rect(center=(self.pos_dragao[0], self.pos_dragao[1] + 4)))
-            img = self.anim_dragao.imagem_atual()
-            tela.blit(img, img.get_rect(midbottom=(self.pos_dragao[0], self.pos_dragao[1] + 14)))
-
-        itens.append((self.pos_dragao[1], desenhar_dragao))
-
-        # Bola de fogo (quando disparada na demonstração)
-        if self._fogo_ativo:
-            def desenhar_fogo(tela):
-                img = self.anim_fogo.imagem_atual()
-                tela.blit(img, img.get_rect(center=(int(self._fogo_pos.x), int(self._fogo_pos.y))))
-
-            itens.append((int(self._fogo_pos.y), desenhar_fogo))
-
-        return itens
-
-
-def desenhar_barra_status(tela, fonte, fps_atual, jogador, cenario, mostrar_preview, modo_debug):
-    """HUD minimalista provisório do Integrante 1 (Integrante 5 substituirá pelo HUD completo)."""
-    barra = pygame.Surface((LARGURA_TELA, 28), pygame.SRCALPHA)
-    barra.fill((14, 12, 20, 175))
+def desenhar_hud(
+    tela,
+    fonte,
+    fonte_alerta,
+    fps_atual,
+    jogador,
+    cenario,
+    dragao,
+    decisao_ia,
+    modo_debug,
+):
+    """HUD completo do Integrante 5 com métricas da IA e alertas de combate."""
+    # Barra superior escura semitransparente
+    barra = pygame.Surface((LARGURA_TELA, 48), pygame.SRCALPHA)
+    barra.fill((14, 12, 20, 195))
     tela.blit(barra, (0, 0))
+    pygame.draw.line(tela, (90, 74, 52), (0, 48), (LARGURA_TELA, 48), 1)
 
-    espada_txt = "SIM" if jogador.tem_espada else "NAO"
-    preview_txt = "ON" if mostrar_preview else "OFF"
+    # Linha 1: Status do jogo e controles
+    espada_txt = "SIM" if jogador.tem_espada else "NÃO"
+    cor_espada = COR_VERDE_OGRO if jogador.tem_espada else COR_BRANCO
     debug_txt = "ON" if modo_debug else "OFF"
-    texto = (
-        f"FPS: {fps_atual:4.0f}  |  "
-        f"Espada: {espada_txt:<3}  |  "
-        f"Ação IA: {jogador.acao_discreta:<8}  |  "
-        f"Pos: {jogador.posicao}  |  "
-        f"[Espaço] Atacar  [R] Reiniciar  [P] Preview:{preview_txt}  [F3] Debug:{debug_txt}  [ESC] Menu"
-    )
-    surf = fonte.render(texto, True, COR_BRANCO)
-    tela.blit(surf, (12, 6))
 
+    lbl_fps = fonte.render(f"FPS: {fps_atual:3.0f}  |", True, COR_BRANCO)
+    lbl_espada = fonte.render(f"Espada: {espada_txt}  |", True, cor_espada)
+    status_dragao = (
+        "DERROTADO" if dragao.derrotado else f"{dragao.vida}/{dragao.vida_max}"
+    )
+    cor_dragao = COR_VERDE_OGRO if dragao.derrotado else COR_VERMELHO_DRAGAO
+    lbl_dragao = fonte.render(f"Dragão: {status_dragao}", True, cor_dragao)
+    lbl_controles = fonte.render(
+        f"[Espaço] Atacar   [R] Reiniciar   [F3] Debug:{debug_txt}   [ESC] Menu",
+        True,
+        (205, 200, 190),
+    )
+
+    tela.blit(lbl_fps, (12, 6))
+    tela.blit(lbl_espada, (12 + lbl_fps.get_width() + 10, 6))
+    tela.blit(lbl_dragao, (12 + lbl_fps.get_width() + lbl_espada.get_width() + 20, 6))
+    tela.blit(lbl_controles, (LARGURA_TELA - lbl_controles.get_width() - 12, 6))
+
+    # Linha 2: Métricas do Agente IA
+    if decisao_ia:
+        plano = decisao_ia.get("plano", "PATRULHAR")
+        intencao = decisao_ia.get("intencao_prevista", "PARADO")
+        confianca = decisao_ia.get("confianca", 0.0) * 100.0
+        taxa = decisao_ia.get("taxa_acerto", 0.0) * 100.0
+        texto_ia = (
+            f"IA Plano: {plano:<11} | "
+            f"Prevê: {intencao:<8} ({confianca:4.1f}%) | "
+            f"Taxa de Acerto: {taxa:4.1f}%"
+        )
+    else:
+        texto_ia = (
+            "IA Plano: INICIANDO   | Prevê: ---      ( 0.0%) | Taxa de Acerto:  0.0%"
+        )
+
+    surf_ia = fonte.render(texto_ia, True, COR_DOURADO)
+    tela.blit(surf_ia, (12, 26))
+
+    # Aviso de ataque iminente / Dragão cuspindo fogo
+    alerta_ataque = dragao.atacando or (decisao_ia and decisao_ia.get("deve_atacar"))
+    if (
+        alerta_ataque
+        and cenario.estado_partida == "JOGANDO"
+        and not dragao.derrotado
+        and not dragao.atordoado
+    ):
+        pulso = (pygame.time.get_ticks() // 160) % 2 == 0
+        cor_fundo = (170, 32, 28, 225) if pulso else (120, 24, 24, 190)
+        aviso_surf = fonte_alerta.render("⚠ ATAQUE DE FOGO!", True, COR_BRANCO)
+        caixa_aviso = pygame.Surface((aviso_surf.get_width() + 20, 26), pygame.SRCALPHA)
+        caixa_aviso.fill(cor_fundo)
+        pygame.draw.rect(caixa_aviso, COR_VERMELHO_DRAGAO, caixa_aviso.get_rect(), 1)
+        rect_aviso = caixa_aviso.get_rect(topright=(LARGURA_TELA - 12, 24))
+        tela.blit(caixa_aviso, rect_aviso)
+        tela.blit(aviso_surf, aviso_surf.get_rect(center=rect_aviso.center))
+
+    # Mensagens temporárias do cenário (ex.: coleta de espada / sem espada)
     if cenario.mensagem_feedback:
         msg_surf = fonte.render(cenario.mensagem_feedback, True, COR_DOURADO)
-        caixa = pygame.Surface((msg_surf.get_width() + 24, 30), pygame.SRCALPHA)
-        caixa.fill((14, 12, 20, 210))
-        rect = caixa.get_rect(center=(LARGURA_TELA // 2, 54))
+        caixa = pygame.Surface((msg_surf.get_width() + 24, 28), pygame.SRCALPHA)
+        caixa.fill((14, 12, 20, 215))
+        pygame.draw.rect(caixa, COR_DOURADO, caixa.get_rect(), 1)
+        rect = caixa.get_rect(center=(LARGURA_TELA // 2, 70))
         tela.blit(caixa, rect)
         tela.blit(msg_surf, msg_surf.get_rect(center=rect.center))
 
 
-def desenhar_overlay_fim(tela, fonte_titulo, fonte_sub, cenario):
-    """Desenha o aviso de vitória ou derrota com instrução de reinício rápido."""
+def desenhar_overlay_fim(tela, fonte_titulo, fonte_sub, cenario, agente_ia):
+    """Desenha o aviso de vitória/derrota e o resumo da taxa de acerto da IA."""
     sombra = pygame.Surface((LARGURA_TELA, ALTURA_TELA), pygame.SRCALPHA)
-    sombra.fill((10, 8, 14, 175))
+    sombra.fill((10, 8, 14, 180))
     tela.blit(sombra, (0, 0))
 
     venceu = cenario.estado_partida == "VENCEU"
     titulo = "VITÓRIA!" if venceu else "DERROTA!"
     cor_titulo = COR_VERDE_OGRO if venceu else COR_VERMELHO_DRAGAO
 
+    taxa_final = agente_ia.taxa_acerto() * 100.0
+    resumo_ia = f"Desempenho da IA — Acerto: {taxa_final:.1f}% ({agente_ia.acertos}/{agente_ia.avaliacoes} previsões)"
+
     surf_t = fonte_titulo.render(titulo, True, cor_titulo)
     surf_m = fonte_sub.render(cenario.motivo_fim, True, COR_BRANCO)
-    surf_r = fonte_sub.render("Pressione [R] para reiniciar rápido  |  [ESC] para o menu", True, COR_DOURADO)
+    surf_ia = fonte_sub.render(resumo_ia, True, (220, 220, 230))
+    surf_r = fonte_sub.render(
+        "Pressione [R] para reiniciar rápido  |  [ESC] para o menu", True, COR_DOURADO
+    )
 
-    tela.blit(surf_t, surf_t.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 - 50)))
-    tela.blit(surf_m, surf_m.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 + 6)))
-    tela.blit(surf_r, surf_r.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 + 54)))
+    tela.blit(
+        surf_t, surf_t.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 - 64))
+    )
+    tela.blit(surf_m, surf_m.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 - 8)))
+    tela.blit(
+        surf_ia, surf_ia.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 + 28))
+    )
+    tela.blit(
+        surf_r, surf_r.get_rect(center=(LARGURA_TELA // 2, ALTURA_TELA // 2 + 72))
+    )
 
 
 def main():
@@ -183,7 +166,6 @@ def main():
     tela = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
     relogio = pygame.time.Clock()
 
-    # Define o sprite do Ogro como ícone da janela
     try:
         icone = carregar_imagem("ogre/idle/ogre_idle_1.png", com_transparencia=True)
         pygame.display.set_icon(icone)
@@ -191,55 +173,71 @@ def main():
         pass
 
     fonte_hud = pygame.font.SysFont("consolas", 14, bold=True)
+    fonte_alerta = pygame.font.SysFont("consolas", 13, bold=True)
     fonte_fim_titulo = pygame.font.SysFont("consolas", 54, bold=True)
     fonte_fim_sub = pygame.font.SysFont("consolas", 20, bold=True)
 
     # Recursos principais
     tela_inicial = TelaInicial()
-    fundo_arena = carregar_imagem("cenario/arena_fundo.png", tamanho=(LARGURA_TELA, ALTURA_TELA), com_transparencia=False)
+    fundo_arena = carregar_imagem(
+        "cenario/arena_fundo.png",
+        tamanho=(LARGURA_TELA, ALTURA_TELA),
+        com_transparencia=False,
+    )
     jogador = Jogador()
     cenario = GerenciadorCenario()
-    preview_equipe = PreviewEntidadesEquipe()
-
-    # ==========================================================================
-    # GANCHOS DE INTEGRAÇÃO PARA OS PRÓXIMOS INTEGRANTES
-    # ==========================================================================
-    # [Integrante 2] Obstáculos, espada, Fiona e estados gerenciados por `cenario`
+    dragao = Dragao()
     obstaculos = cenario.obstaculos
 
-    # [Integrante 3] Instância do Dragão (NPC)
-    dragao = Dragao()
-    DISTANCIA_ATAQUE_PROVISORIA = 260  # px: provisório até a IA decidir quando atacar
+    # Instância do Agente Inteligente (Integrante 4 + integração Integrante 5)
+    agente_ia = AgenteIA(
+        janela_memoria=IA_JANELA_MEMORIA,
+        taxa_exploracao=IA_TAXA_EXPLORACAO,
+        margem_erro=IA_MARGEM_ERRO,
+        passo_projecao=IA_PASSO_PROJECAO,
+        raio_ataque=IA_RAIO_ATAQUE,
+        limites_arena=(PAREDE_ESQUERDA, PAREDE_TOPO, PAREDE_DIREITA, PAREDE_BASE),
+    )
 
-    # [Integrante 4 e 5] Instância do Agente Inteligente (agente_ia.py)
-    # from agente_ia import AgenteIA
-    # agente_ia = AgenteIA()
-    agente_ia = None
+    # Timers e estado da integração da IA
     timer_observacao_ia = 0.0
+    timer_decisao_ia = INTERVALO_DECISAO_IA  # força 1ª decisão imediata
     ultima_acao_ia = "PARADO"
+    decisao_ia = None
+    espada_notificada_ia = False
 
-    # Estado atual da máquina de estados ('MENU', 'JOGANDO')
     estado_jogo = "MENU"
-    mostrar_preview = MOSTRAR_PREVIEW_ENTIDADES
     modo_debug = False
     rodando = True
 
+    def reiniciar_partida():
+        nonlocal timer_observacao_ia, timer_decisao_ia, ultima_acao_ia, decisao_ia, espada_notificada_ia
+        cenario.resetar(jogador)
+        dragao.resetar()
+        agente_ia.resetar()
+        timer_observacao_ia = 0.0
+        timer_decisao_ia = INTERVALO_DECISAO_IA
+        ultima_acao_ia = "PARADO"
+        decisao_ia = None
+        espada_notificada_ia = False
+
     def tentar_atacar():
-        """Valida se o jogador tem a espada antes de disparar o ataque."""
         if not jogador.tem_espada:
-            cenario.definir_feedback("Pegue a espada primeiro para atacar!", duracao=1.6)
+            cenario.definir_feedback(
+                "Pegue a espada primeiro para atacar!", duracao=1.6
+            )
             return
-        jogador.iniciar_ataque()
+        if jogador.iniciar_ataque():
+            agente_ia.observar("ATACAR", jogador.posicao)
 
     # ==========================================================================
     # LOOP PRINCIPAL (60 FPS)
     # ==========================================================================
     while rodando:
-        # Delta time limitado a 0.05s para evitar saltos de física se a janela travar/arrastar
         dt = min(relogio.tick(FPS) / 1000.0, 0.05)
 
         # ------------------------------------------------------------------
-        # 1. PROCESSAMENTO DE EVENTOS
+        # 1. EVENTOS
         # ------------------------------------------------------------------
         for evento in pygame.event.get():
             if evento.type == pygame.QUIT:
@@ -251,8 +249,7 @@ def main():
                     rodando = False
                     break
                 if tela_inicial.processar_evento(evento):
-                    cenario.resetar(jogador)
-                    dragao.resetar()
+                    reiniciar_partida()
                     estado_jogo = "JOGANDO"
 
             elif estado_jogo == "JOGANDO":
@@ -260,15 +257,19 @@ def main():
                     if evento.key == pygame.K_ESCAPE:
                         estado_jogo = "MENU"
                     elif evento.key == pygame.K_r:
-                        cenario.resetar(jogador)
-                        dragao.resetar()
-                    elif evento.key in (pygame.K_SPACE, pygame.K_j) and cenario.estado_partida == "JOGANDO":
+                        reiniciar_partida()
+                    elif (
+                        evento.key in (pygame.K_SPACE, pygame.K_j)
+                        and cenario.estado_partida == "JOGANDO"
+                    ):
                         tentar_atacar()
-                    elif evento.key == pygame.K_p:
-                        mostrar_preview = not mostrar_preview
                     elif evento.key == pygame.K_F3:
                         modo_debug = not modo_debug
-                elif evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1 and cenario.estado_partida == "JOGANDO":
+                elif (
+                    evento.type == pygame.MOUSEBUTTONDOWN
+                    and evento.button == 1
+                    and cenario.estado_partida == "JOGANDO"
+                ):
                     tentar_atacar()
 
         if not rodando:
@@ -284,32 +285,68 @@ def main():
             if cenario.estado_partida == "JOGANDO":
                 teclas = pygame.key.get_pressed()
                 jogador.atualizar(dt, teclas, obstaculos=obstaculos)
-                cenario.atualizar(dt, jogador, colisao_perigo=dragao.acertou(jogador.hitbox))
 
-                if mostrar_preview:
-                    preview_equipe.atualizar(dt)
+                # Golpe da espada do jogador no Dragão
+                golpe = jogador.hitbox_ataque
+                if (
+                    golpe is not None
+                    and not dragao.derrotado
+                    and golpe.colliderect(dragao.hitbox)
+                ):
+                    if dragao.receber_dano(jogador.posicao):
+                        if dragao.derrotado:
+                            cenario.definir_feedback(
+                                "Dragão derrotado! Resgate a Fiona!", duracao=2.5
+                            )
+                        else:
+                            cenario.definir_feedback(
+                                f"Dragão atordoado! ({dragao.vida}/{dragao.vida_max} de vida)",
+                                duracao=1.0,
+                            )
 
-                # [Contrato de Integração da IA — Integrantes 4 e 5]
+                cenario.atualizar(
+                    dt,
+                    jogador,
+                    colisao_perigo=dragao.acertou(jogador.hitbox),
+                    dragao_derrotado=dragao.derrotado,
+                )
+
+                # Informa a IA uma única vez quando a espada é coletada
+                if cenario.espada_coletada and not espada_notificada_ia:
+                    agente_ia.registrar_item("espada")
+                    agente_ia.observar("COLETAR", jogador.posicao)
+                    espada_notificada_ia = True
+
+                # 2.1 Observação periódica / mudança de direção do jogador
                 timer_observacao_ia += dt
-                acao_atual = jogador.acao_discreta
-                if acao_atual != ultima_acao_ia or timer_observacao_ia >= INTERVALO_OBSERVACAO_IA:
-                    if agente_ia is not None:
-                        agente_ia.observar(acao_atual, jogador.posicao)
+                acao_atual = "ATACAR" if jogador.atacando else jogador.acao_discreta
+                if (
+                    acao_atual != ultima_acao_ia
+                    or timer_observacao_ia >= INTERVALO_OBSERVACAO_IA
+                ):
+                    agente_ia.observar(acao_atual, jogador.posicao)
                     ultima_acao_ia = acao_atual
                     timer_observacao_ia = 0.0
 
-                # [Integrante 3] Dragão: usa a IA quando ela existir;
-                # até lá, comportamento provisório (persegue e cospe fogo de perto)
-                if agente_ia is not None:
-                    alvo_dragao = agente_ia.decidir(dragao.posicao, jogador.posicao)
-                else:
-                    alvo_dragao = jogador.posicao
+                # 2.2 Decisão e execução apenas enquanto o Dragão estiver vivo
+                if not dragao.derrotado:
+                    timer_decisao_ia += dt
+                    if timer_decisao_ia >= INTERVALO_DECISAO_IA:
+                        decisao_ia = agente_ia.decidir(dragao.posicao, jogador.posicao)
+                        timer_decisao_ia = 0.0
 
-                distancia = pygame.math.Vector2(jogador.posicao).distance_to(dragao.posicao)
-                if distancia < DISTANCIA_ATAQUE_PROVISORIA:
-                    dragao.atacar(jogador.posicao)
+                    alvo_dragao = decisao_ia["alvo"] if decisao_ia else jogador.posicao
+                    if (
+                        decisao_ia
+                        and decisao_ia.get("deve_atacar")
+                        and not dragao.atordoado
+                    ):
+                        alvo_fogo = decisao_ia.get("alvo_ataque") or jogador.posicao
+                        dragao.atacar(alvo_fogo)
 
-                dragao.atualizar(dt, alvo_dragao, obstaculos)
+                dragao.atualizar(
+                    dt, alvo_dragao if not dragao.derrotado else None, obstaculos
+                )
             else:
                 cenario.atualizar(dt, jogador)
 
@@ -322,18 +359,17 @@ def main():
         elif estado_jogo == "JOGANDO":
             tela.blit(fundo_arena, (0, 0))
 
-            # Ordenação por Y (visão top-down 3/4: quem está mais abaixo aparece na frente)
-            fila_desenho = [(jogador.hitbox.bottom, lambda s: jogador.desenhar(s, debug=modo_debug))]
+            fila_desenho = [
+                (jogador.hitbox.bottom, lambda s: jogador.desenhar(s, debug=modo_debug))
+            ]
             fila_desenho.extend(cenario.coletar_desenhos())
             fila_desenho.extend(dragao.coletar_desenhos(debug=modo_debug))
-            if mostrar_preview:
-                fila_desenho.extend(preview_equipe.coletar_desenhos())
 
             fila_desenho.sort(key=lambda item: item[0])
             for _, fn_desenhar in fila_desenho:
                 fn_desenhar(tela)
 
-            # Debug visual das paredes/limites jogáveis (tecla F3)
+            # Debug visual das hitboxes e da previsão da IA (tecla F3)
             if modo_debug:
                 pygame.draw.rect(tela, COR_DEBUG_PAREDE, AREA_JOGAVEL, 2)
                 for obs in obstaculos:
@@ -342,10 +378,27 @@ def main():
                     pygame.draw.rect(tela, COR_DOURADO, cenario.hitbox_espada, 1)
                 pygame.draw.rect(tela, COR_VERDE_OGRO, cenario.hitbox_fiona, 1)
 
-            desenhar_barra_status(tela, fonte_hud, relogio.get_fps(), jogador, cenario, mostrar_preview, modo_debug)
+                if decisao_ia and decisao_ia.get("alvo") is not None:
+                    ax, ay = int(decisao_ia["alvo"][0]), int(decisao_ia["alvo"][1])
+                    pygame.draw.line(tela, (255, 110, 90), dragao.posicao, (ax, ay), 1)
+                    pygame.draw.circle(tela, (255, 110, 90), (ax, ay), 7, 2)
+
+            desenhar_hud(
+                tela,
+                fonte_hud,
+                fonte_alerta,
+                relogio.get_fps(),
+                jogador,
+                cenario,
+                dragao,
+                decisao_ia,
+                modo_debug,
+            )
 
             if cenario.estado_partida in ("VENCEU", "PERDEU"):
-                desenhar_overlay_fim(tela, fonte_fim_titulo, fonte_fim_sub, cenario)
+                desenhar_overlay_fim(
+                    tela, fonte_fim_titulo, fonte_fim_sub, cenario, agente_ia
+                )
 
         pygame.display.flip()
 
