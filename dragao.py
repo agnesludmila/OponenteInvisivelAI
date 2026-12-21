@@ -2,15 +2,15 @@
 dragao.py — Corpo e ações do NPC / Dragão (Integrante 3)
 
 Responsabilidades:
-  - Movimentação do Dragão pelo mapa (livre, com delta time)
-  - Colisão com as muralhas (AREA_JOGAVEL) e com as colunas (obstáculos)
-  - Ataque: disparo de bolas de fogo (fogo.py) com cooldown
-  - Execução dos comandos recebidos da IA:
+- Movimentação do Dragão pelo mapa (livre, com delta time)
+- Colisão com as muralhas (AREA_JOGAVEL) e com as colunas (obstáculos)
+- Ataque: disparo de bolas de fogo (fogo.py) com cooldown
+- Execução dos comandos recebidos da IA:
         dragao.atualizar(dt, alvo, obstaculos)
     onde `alvo` pode ser:
-        - uma direção: "CIMA", "BAIXO", "ESQUERDA", "DIREITA" ou "PARADO"
-        - um ponto-alvo: (x, y)
-        - None (fica parado)
+- uma direção: "CIMA", "BAIXO", "ESQUERDA", "DIREITA" ou "PARADO"
+- um ponto-alvo: (x, y)
+- None (fica parado)
     e dragao.atacar(alvo) dispara fogo na direção/ponto indicado.
 """
 
@@ -70,6 +70,13 @@ class Dragao:
         self._direcao_tiro = pygame.math.Vector2(0, 1)
         self._ja_disparou = False
 
+        # Estado de combate / derrota
+        self.vida_max = VIDA_MAX_DRAGAO
+        self.vida = VIDA_MAX_DRAGAO
+        self.derrotado = False
+        self.timer_atordoamento = 0.0
+        self.timer_invulnerabilidade = 0.0
+
         # Sombra no chão
         self._sombra = pygame.Surface((76, 22), pygame.SRCALPHA)
         pygame.draw.ellipse(self._sombra, (10, 12, 14, 125), (0, 0, 76, 22))
@@ -84,6 +91,49 @@ class Dragao:
     @property
     def posicao(self):
         return (self.hitbox.centerx, self.hitbox.centery)
+
+    @property
+    def atordoado(self):
+        return self.timer_atordoamento > 0
+
+    @property
+    def invulneravel(self):
+        return self.timer_invulnerabilidade > 0
+
+    def receber_dano(self, pos_atacante=None):
+        """Aplica 1 de dano ao Dragão, ativa atordoamento e invulnerabilidade."""
+        if self.derrotado or self.invulneravel:
+            return False
+
+        self.vida = max(0, self.vida - 1)
+        self.atacando = False
+        self._ja_disparou = False
+        self.direcao.update(0, 0)
+
+        # Leve recuo ao ser atingido
+        if pos_atacante is not None:
+            empurrao = self.pos - pygame.math.Vector2(
+                float(pos_atacante[0]), float(pos_atacante[1])
+            )
+            if empurrao.length_squared() > 0:
+                empurrao = empurrao.normalize() * 18
+                self.pos += empurrao
+                self.hitbox.center = (int(round(self.pos.x)), int(round(self.pos.y)))
+                self.hitbox.clamp_ip(AREA_JOGAVEL)
+                self.pos.update(float(self.hitbox.centerx), float(self.hitbox.centery))
+
+        if self.vida == 0:
+            self.derrotado = True
+            self.timer_atordoamento = 0.0
+            self.timer_invulnerabilidade = 0.0
+            self.projeteis.clear()
+            self.animacoes.definir_estado("idle", reiniciar=True)
+        else:
+            self.timer_atordoamento = TEMPO_ATORDOADO
+            self.timer_invulnerabilidade = TEMPO_INVULNERABILIDADE
+            self.animacoes.definir_estado("idle", reiniciar=True)
+
+        return True
 
     # --------------------------------------------------------------------------
     # Comandos
@@ -112,12 +162,13 @@ class Dragao:
             self.ultima_direcao = self.direcao.copy()
 
     def atacar(self, alvo):
-        """
-        Começa o ataque de fogo. `alvo` pode ser uma direção em texto ("CIMA"...)
-        ou um ponto (x, y), por exemplo a posição do jogador.
-        Retorna True se o ataque começou, False se ainda está em cooldown.
-        """
-        if self.atacando or self.timer_cooldown > 0 or alvo is None:
+        if (
+            self.derrotado
+            or self.atordoado
+            or self.atacando
+            or self.timer_cooldown > 0
+            or alvo is None
+        ):
             return False
 
         if isinstance(alvo, str):
@@ -160,11 +211,10 @@ class Dragao:
         self.projeteis = [fogo for fogo in self.projeteis if fogo.ativo]
 
     def acertou(self, hitbox_jogador):
-        """
-        True se o jogador encostou no Dragão ou foi atingido por uma bola de fogo.
-        (Usado pelo cenario.py para a derrota.)
-        """
-        if self.hitbox.colliderect(hitbox_jogador):
+        """Dragão derrotado ou atordoado não causa dano por contato."""
+        if self.derrotado:
+            return False
+        if not self.atordoado and self.hitbox.colliderect(hitbox_jogador):
             return True
         for fogo in self.projeteis:
             if fogo.hitbox.colliderect(hitbox_jogador):
@@ -224,16 +274,27 @@ class Dragao:
             self.animacoes.definir_estado("idle")
         self.animacoes.atualizar(dt)
 
-    # --------------------------------------------------------------------------
-    # Ciclo do jogo
-    # --------------------------------------------------------------------------
     def atualizar(self, dt, alvo=None, obstaculos=None):
-        """Chamado a cada frame pelo main.py com o comando da IA."""
         if obstaculos is None:
             obstaculos = []
 
+        # Se foi derrotado, permanece imóvel onde caiu
+        if self.derrotado:
+            self.direcao.update(0, 0)
+            self.atacando = False
+            return
+
         if self.timer_cooldown > 0:
             self.timer_cooldown = max(0.0, self.timer_cooldown - dt)
+        if self.timer_invulnerabilidade > 0:
+            self.timer_invulnerabilidade = max(0.0, self.timer_invulnerabilidade - dt)
+
+        # Durante o atordoamento, fica parado sem agir
+        if self.timer_atordoamento > 0:
+            self.timer_atordoamento = max(0.0, self.timer_atordoamento - dt)
+            self.direcao.update(0, 0)
+            self._atualizar_projeteis(dt, obstaculos)
+            return
 
         if self.atacando:
             self.direcao.update(0, 0)
@@ -246,7 +307,6 @@ class Dragao:
         self._atualizar_projeteis(dt, obstaculos)
 
     def resetar(self):
-        """Volta o Dragão para o início (usado no reinício rápido [R])."""
         self.pos.update(*POSICAO_INICIAL_DRAGAO)
         self.hitbox.center = (int(self.pos.x), int(self.pos.y))
         self.direcao.update(0, 0)
@@ -255,23 +315,39 @@ class Dragao:
         self.atacando = False
         self.timer_cooldown = 0.0
         self._ja_disparou = False
+        self.vida = self.vida_max
+        self.derrotado = False
+        self.timer_atordoamento = 0.0
+        self.timer_invulnerabilidade = 0.0
         self.animacoes.definir_estado("idle", reiniciar=True)
 
     def coletar_desenhos(self, debug=False):
-        """Retorna tuplas (y_ordenacao, funcao_desenho), no mesmo padrão do cenario.py."""
-
         def _desenhar(tela):
+            # Efeito visual de piscar durante a janela de invulnerabilidade
+            if (
+                self.invulneravel
+                and not self.derrotado
+                and (pygame.time.get_ticks() // 90) % 2 == 0
+            ):
+                img = self.animacoes.imagem_atual().copy()
+                img.set_alpha(130)
+            elif self.derrotado:
+                img = self.animacoes.imagem_atual().copy()
+                img.set_alpha(150)
+            else:
+                img = self.animacoes.imagem_atual()
+
             tela.blit(
                 self._sombra,
                 self._sombra.get_rect(
                     center=(self.hitbox.centerx, self.hitbox.bottom - 4)
                 ),
             )
-            img = self.animacoes.imagem_atual()
             tela.blit(
                 img,
                 img.get_rect(midbottom=(self.hitbox.centerx, self.hitbox.bottom + 10)),
             )
+
             if debug:
                 pygame.draw.rect(tela, COR_VERMELHO_DRAGAO, self.hitbox, 2)
 
