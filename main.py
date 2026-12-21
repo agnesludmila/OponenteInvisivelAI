@@ -62,7 +62,12 @@ def desenhar_hud(
     debug_txt = "ON" if modo_debug else "OFF"
 
     lbl_fps = fonte.render(f"FPS: {fps_atual:3.0f}  |", True, COR_BRANCO)
-    lbl_espada = fonte.render(f"Espada: {espada_txt}", True, cor_espada)
+    lbl_espada = fonte.render(f"Espada: {espada_txt}  |", True, cor_espada)
+    status_dragao = (
+        "DERROTADO" if dragao.derrotado else f"{dragao.vida}/{dragao.vida_max}"
+    )
+    cor_dragao = COR_VERDE_OGRO if dragao.derrotado else COR_VERMELHO_DRAGAO
+    lbl_dragao = fonte.render(f"Dragão: {status_dragao}", True, cor_dragao)
     lbl_controles = fonte.render(
         f"[Espaço] Atacar   [R] Reiniciar   [F3] Debug:{debug_txt}   [ESC] Menu",
         True,
@@ -71,6 +76,7 @@ def desenhar_hud(
 
     tela.blit(lbl_fps, (12, 6))
     tela.blit(lbl_espada, (12 + lbl_fps.get_width() + 10, 6))
+    tela.blit(lbl_dragao, (12 + lbl_fps.get_width() + lbl_espada.get_width() + 20, 6))
     tela.blit(lbl_controles, (LARGURA_TELA - lbl_controles.get_width() - 12, 6))
 
     # Linha 2: Métricas do Agente IA
@@ -94,7 +100,12 @@ def desenhar_hud(
 
     # Aviso de ataque iminente / Dragão cuspindo fogo
     alerta_ataque = dragao.atacando or (decisao_ia and decisao_ia.get("deve_atacar"))
-    if alerta_ataque and cenario.estado_partida == "JOGANDO":
+    if (
+        alerta_ataque
+        and cenario.estado_partida == "JOGANDO"
+        and not dragao.derrotado
+        and not dragao.atordoado
+    ):
         pulso = (pygame.time.get_ticks() // 160) % 2 == 0
         cor_fundo = (170, 32, 28, 225) if pulso else (120, 24, 24, 190)
         aviso_surf = fonte_alerta.render("⚠ ATAQUE DE FOGO!", True, COR_BRANCO)
@@ -274,8 +285,30 @@ def main():
             if cenario.estado_partida == "JOGANDO":
                 teclas = pygame.key.get_pressed()
                 jogador.atualizar(dt, teclas, obstaculos=obstaculos)
+
+                # Golpe da espada do jogador no Dragão
+                golpe = jogador.hitbox_ataque
+                if (
+                    golpe is not None
+                    and not dragao.derrotado
+                    and golpe.colliderect(dragao.hitbox)
+                ):
+                    if dragao.receber_dano(jogador.posicao):
+                        if dragao.derrotado:
+                            cenario.definir_feedback(
+                                "Dragão derrotado! Resgate a Fiona!", duracao=2.5
+                            )
+                        else:
+                            cenario.definir_feedback(
+                                f"Dragão atordoado! ({dragao.vida}/{dragao.vida_max} de vida)",
+                                duracao=1.0,
+                            )
+
                 cenario.atualizar(
-                    dt, jogador, colisao_perigo=dragao.acertou(jogador.hitbox)
+                    dt,
+                    jogador,
+                    colisao_perigo=dragao.acertou(jogador.hitbox),
+                    dragao_derrotado=dragao.derrotado,
                 )
 
                 # Informa a IA uma única vez quando a espada é coletada
@@ -295,19 +328,25 @@ def main():
                     ultima_acao_ia = acao_atual
                     timer_observacao_ia = 0.0
 
-                # 2.2 Decisão do Agente IA (cadência controlada para movimento suave)
-                timer_decisao_ia += dt
-                if timer_decisao_ia >= INTERVALO_DECISAO_IA:
-                    decisao_ia = agente_ia.decidir(dragao.posicao, jogador.posicao)
-                    timer_decisao_ia = 0.0
+                # 2.2 Decisão e execução apenas enquanto o Dragão estiver vivo
+                if not dragao.derrotado:
+                    timer_decisao_ia += dt
+                    if timer_decisao_ia >= INTERVALO_DECISAO_IA:
+                        decisao_ia = agente_ia.decidir(dragao.posicao, jogador.posicao)
+                        timer_decisao_ia = 0.0
 
-                # 2.3 Execução da decisão pelo Dragão
-                alvo_dragao = decisao_ia["alvo"] if decisao_ia else jogador.posicao
-                if decisao_ia and decisao_ia.get("deve_atacar"):
-                    alvo_fogo = decisao_ia.get("alvo_ataque") or jogador.posicao
-                    dragao.atacar(alvo_fogo)
+                    alvo_dragao = decisao_ia["alvo"] if decisao_ia else jogador.posicao
+                    if (
+                        decisao_ia
+                        and decisao_ia.get("deve_atacar")
+                        and not dragao.atordoado
+                    ):
+                        alvo_fogo = decisao_ia.get("alvo_ataque") or jogador.posicao
+                        dragao.atacar(alvo_fogo)
 
-                dragao.atualizar(dt, alvo_dragao, obstaculos)
+                dragao.atualizar(
+                    dt, alvo_dragao if not dragao.derrotado else None, obstaculos
+                )
             else:
                 cenario.atualizar(dt, jogador)
 
