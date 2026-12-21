@@ -203,7 +203,11 @@ class AgenteIA:
         ultimas = list(self.historico_acoes)[-4:]
         peso = (
             0.25
-            if (acao == "PARADO" and len(ultimas) == 4 and all(x == "PARADO" for x in ultimas))
+            if (
+                acao == "PARADO"
+                and len(ultimas) == 4
+                and all(x == "PARADO" for x in ultimas)
+            )
             else 1.0
         )
         delta = min(peso, self.limite_atualizacao * 4.0)
@@ -270,8 +274,7 @@ class AgenteIA:
             p_2 = p_1
 
         combinada = {
-            a: 0.50 * p_2[a] + 0.35 * p_1[a] + 0.15 * p_global[a]
-            for a in ACOES_JOGADOR
+            a: 0.50 * p_2[a] + 0.35 * p_1[a] + 0.15 * p_global[a] for a in ACOES_JOGADOR
         }
         soma = sum(combinada.values())
         return {a: v / soma for a, v in combinada.items()}
@@ -324,7 +327,9 @@ class AgenteIA:
         alvo_previsto, intencao_prevista = self.prever_posicao(pos_jogador)
         self.ultima_previsao_acao = intencao_prevista
 
-        ref_jogador = pos_jogador if pos_jogador is not None else self.ultima_pos_conhecida
+        ref_jogador = (
+            pos_jogador if pos_jogador is not None else self.ultima_pos_conhecida
+        )
         _, confianca, estado_mental = self.estimar_intencao()
 
         if ref_jogador is None:
@@ -343,16 +348,20 @@ class AgenteIA:
         ref_jogador = self._restringir_arena(ref_jogador)
         pos_npc_segura = self._restringir_arena(pos_npc)
 
-        dist = math.hypot(ref_jogador[0] - pos_npc_segura[0], ref_jogador[1] - pos_npc_segura[1])
+        dist = math.hypot(
+            ref_jogador[0] - pos_npc_segura[0], ref_jogador[1] - pos_npc_segura[1]
+        )
         tem_espada = "espada" in self.itens_observados
 
         utilidades = {
             "ATACAR": 1.25 if dist <= self.raio_ataque else 0.1,
             "INTERCEPTAR": 0.65 + 0.75 * confianca,
-            "BLOQUEAR": 0.70 + 0.55 * confianca if dist <= self.raio_ataque * 1.1 else 0.2,
+            "BLOQUEAR": (
+                0.70 + 0.55 * confianca if dist <= self.raio_ataque * 1.1 else 0.2
+            ),
             "PERSEGUIR": 0.75 if self.ticks_sem_visao == 0 else 0.25,
             "VARRER": 0.95 if self.ticks_sem_visao >= 2 else 0.2,
-            "RECUAR": 1.15 if (tem_espada and dist < self.raio_ataque * 0.45) else 0.1,
+            "RECUAR": 1.60 if (tem_espada and dist < self.raio_ataque * 0.75) else 0.1,
         }
 
         if self._rng.random() < self.taxa_exploracao:
@@ -387,7 +396,9 @@ class AgenteIA:
                     int(round(alvo[1] / celula)),
                 )
                 prox = astar_proximo_passo(origem_g, destino_g, self.grid)
-                direcao = direcao_entre(pos_npc_segura, (prox[0] * celula, prox[1] * celula))
+                direcao = direcao_entre(
+                    pos_npc_segura, (prox[0] * celula, prox[1] * celula)
+                )
             else:
                 direcao = direcao_entre(pos_npc_segura, alvo)
 
