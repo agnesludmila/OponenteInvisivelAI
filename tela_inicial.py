@@ -1,9 +1,5 @@
 """
-tela_inicial.py — Tela Inicial (Menu) em Pixel Art (Integrante 1)
-
-Exibe o cenário pixel art de abertura inspirado no universo do ogro e do castelo
-do dragão, com o título do jogo, botão PLAY interativo (hover + clique ou ENTER/ESPAÇO)
-e mini-preview animado do Ogro e da Espada.
+tela_inicial.py — Tela Inicial
 """
 
 import math

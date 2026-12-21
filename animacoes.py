@@ -1,22 +1,6 @@
 """
 animacoes.py — Carregador e Controlador de Animações em Pixel Art
 
-Criado pelo Integrante 1 já deixando TODAS as animações do jogo prontas
-para facilitar o trabalho dos demais integrantes da equipe:
-  - Integrante 1 (Jogador / Ogro): carregar_animacoes_ogro()
-  - Integrante 2 (Fiona e Espada): carregar_animacoes_fiona(), carregar_animacoes_espada()
-  - Integrante 3 (Dragão e Fogo):  carregar_animacoes_dragao(), carregar_animacoes_fogo()
-
-Exemplo rápido de uso (para Integrantes 2 e 3):
-    from animacoes import carregar_animacoes_dragao
-
-    anim_dragao = carregar_animacoes_dragao()
-    anim_dragao.definir_estado("walk_front")
-
-    # Dentro do loop principal:
-    anim_dragao.atualizar(dt)
-    imagem = anim_dragao.imagem_atual(virar_horizontal=False)
-    tela.blit(imagem, (x, y))
 """
 
 import os
@@ -25,14 +9,6 @@ from config import PASTA_IMAGENS
 
 
 def carregar_imagem(caminho_relativo, tamanho=None, com_transparencia=True):
-    """
-    Carrega uma única imagem dentro da pasta `imagens/`.
-
-    Parâmetros:
-        caminho_relativo: ex. "cenario/arena_fundo.png" ou "cenario/coluna.png"
-        tamanho: tupla (largura, altura) opcional para redimensionar
-        com_transparencia: True para sprites PNG com alpha, False para fundos opacos
-    """
     caminho_completo = os.path.join(PASTA_IMAGENS, *caminho_relativo.replace("\\", "/").split("/"))
     if not os.path.isfile(caminho_completo):
         raise FileNotFoundError(f"Imagem não encontrada: {caminho_completo}")
@@ -47,10 +23,6 @@ def carregar_imagem(caminho_relativo, tamanho=None, com_transparencia=True):
 
 
 def carregar_sequencia_frames(subpasta, prefixo, quantidade=4, escala=1.0):
-    """
-    Carrega uma sequência de frames numerados de 1 até `quantidade`.
-    Ex.: subpasta="ogre/idle", prefixo="ogre_idle" -> ogre_idle_1.png ... ogre_idle_4.png
-    """
     frames = []
     for i in range(1, quantidade + 1):
         caminho = os.path.join(subpasta, f"{prefixo}_{i}.png")
@@ -111,11 +83,6 @@ class Animacao:
 
 
 class ControladorAnimacoes:
-    """
-    Gerencia múltiplos estados de animação de um personagem ou objeto
-    (ex.: 'idle', 'walk_front', 'walk_back', 'attack').
-    """
-
     def __init__(self, animacoes_dict, estado_inicial="idle"):
         self.animacoes = animacoes_dict
         self.estado_atual = estado_inicial
@@ -153,13 +120,6 @@ class ControladorAnimacoes:
 # ==============================================================================
 
 def carregar_animacoes_ogro(escala=1.0):
-    """
-    [Integrante 1] Animações do jogador (Ogro / Shrek):
-      - 'idle':       parado respirando (loop)
-      - 'walk_front': andando para frente / baixo (loop)
-      - 'walk_back':  andando para trás / cima (loop)
-      - 'attack':     golpe com espada (uma vez por ataque, loop=False)
-    """
     return ControladorAnimacoes(
         {
             "idle": Animacao(carregar_sequencia_frames("ogre/idle", "ogre_idle", 4, escala), fps=5.5, loop=True),
@@ -172,13 +132,6 @@ def carregar_animacoes_ogro(escala=1.0):
 
 
 def carregar_animacoes_dragao(escala=1.0):
-    """
-    [Integrante 3] Animações prontas do NPC (Dragão):
-      - 'idle':        parado batendo asas (loop)
-      - 'walk_front':  andando para frente / baixo (loop)
-      - 'walk_back':   andando para trás / cima (loop)
-      - 'attack_fire': cuspindo fogo (loop=False; verifique .terminou para voltar ao idle)
-    """
     return ControladorAnimacoes(
         {
             "idle": Animacao(carregar_sequencia_frames("dragon/idle", "dragon_idle", 4, escala), fps=6.0, loop=True),
@@ -191,10 +144,6 @@ def carregar_animacoes_dragao(escala=1.0):
 
 
 def carregar_animacoes_fiona(escala=1.0):
-    """
-    [Integrante 2] Animação pronta da Princesa Ogra (Fiona):
-      - 'idle': parada aguardando o resgate (loop)
-    """
     return ControladorAnimacoes(
         {
             "idle": Animacao(carregar_sequencia_frames("princess/idle", "princess_idle", 4, escala), fps=5.0, loop=True),
@@ -204,10 +153,6 @@ def carregar_animacoes_fiona(escala=1.0):
 
 
 def carregar_animacoes_espada(escala=1.0):
-    """
-    [Integrante 2] Animação pronta da Espada coletável flutuando no mapa:
-      - 'idle': flutuando com brilho mágico (loop)
-    """
     return ControladorAnimacoes(
         {
             "idle": Animacao(carregar_sequencia_frames("sword/idle", "sword_idle", 4, escala), fps=6.5, loop=True),
@@ -217,10 +162,6 @@ def carregar_animacoes_espada(escala=1.0):
 
 
 def carregar_animacoes_fogo(escala=1.0):
-    """
-    [Integrante 3] Animação pronta do projétil Bola de Fogo disparado pelo Dragão:
-      - 'voando': bola de fogo girando com faíscas (loop)
-    """
     return ControladorAnimacoes(
         {
             "voando": Animacao(carregar_sequencia_frames("efeitos", "fireball", 4, escala), fps=12.0, loop=True),

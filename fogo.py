@@ -1,10 +1,5 @@
 """
-fogo.py — Projétil Bola de Fogo do Dragão (Integrante 3)
-
-Responsabilidades:
-  - Voar em linha reta na direção do disparo
-  - Sumir ao bater nas muralhas ou nas colunas
-  - Ter uma hitbox para a colisão com o jogador
+fogo.py — Projétil Bola de Fogo do Dragão
 """
 
 import pygame

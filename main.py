@@ -1,6 +1,4 @@
-"""
-main.py — Loop Principal Integrado (Integrantes 1 a 5)
-
+""""
 Projeto: Oponente Invisível — NPC Adaptativo com Dedução de Intenções (UEPB / IA)
 """
 
@@ -49,7 +47,7 @@ def desenhar_hud(
     decisao_ia,
     modo_debug,
 ):
-    """HUD completo do Integrante 5 com métricas da IA e alertas de combate."""
+    """HUD completo com métricas da IA e alertas de combate."""
     # Barra superior escura semitransparente
     barra = pygame.Surface((LARGURA_TELA, 48), pygame.SRCALPHA)
     barra.fill((14, 12, 20, 195))
@@ -116,7 +114,7 @@ def desenhar_hud(
         tela.blit(caixa_aviso, rect_aviso)
         tela.blit(aviso_surf, aviso_surf.get_rect(center=rect_aviso.center))
 
-    # Mensagens temporárias do cenário (ex.: coleta de espada / sem espada)
+    # Mensagens temporárias do cenário
     if cenario.mensagem_feedback:
         msg_surf = fonte.render(cenario.mensagem_feedback, True, COR_DOURADO)
         caixa = pygame.Surface((msg_surf.get_width() + 24, 28), pygame.SRCALPHA)
@@ -189,7 +187,7 @@ def main():
     dragao = Dragao()
     obstaculos = cenario.obstaculos
 
-    # Instância do Agente Inteligente (Integrante 4 + integração Integrante 5)
+    # Instância do Agente Inteligente
     agente_ia = AgenteIA(
         janela_memoria=IA_JANELA_MEMORIA,
         taxa_exploracao=IA_TAXA_EXPLORACAO,
