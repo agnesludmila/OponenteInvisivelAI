@@ -77,17 +77,17 @@ class Jogador:
         if not self.atacando:
             return None
         indice = self.animacoes.animacao_ativa.indice_atual
-        if indice not in (1, 2):
+        if indice not in (1, 2, 3):
             return None
 
-        largura_golpe = 62
-        altura_golpe = 54
-        desloc_x = int(self.ultima_direcao.x * 26)
-        desloc_y = int(self.ultima_direcao.y * 22)
+        largura_golpe = 92
+        altura_golpe = 78
+        desloc_x = int(self.ultima_direcao.x * 36)
+        desloc_y = int(self.ultima_direcao.y * 30)
         rect_ataque = pygame.Rect(0, 0, largura_golpe, altura_golpe)
         rect_ataque.center = (
             self.hitbox.centerx + desloc_x,
-            self.hitbox.centery - 14 + desloc_y,
+            self.hitbox.centery - 10 + desloc_y,
         )
         return rect_ataque
 
@@ -215,12 +215,16 @@ class Jogador:
         self._atualizar_animacao(dt)
 
     def desenhar(self, tela, debug=False):
-        sombra_rect = self._sombra.get_rect(center=(self.hitbox.centerx, self.hitbox.bottom - 3))
+        sombra_rect = self._sombra.get_rect(
+            center=(self.hitbox.centerx, self.hitbox.bottom - 3)
+        )
         tela.blit(self._sombra, sombra_rect)
 
         virar = self.olhando_esquerda and self.animacoes.estado_atual != "walk_back"
         sprite = self.animacoes.imagem_atual(virar_horizontal=virar)
-        sprite_rect = sprite.get_rect(midbottom=(self.hitbox.centerx, self.hitbox.bottom + 9))
+        sprite_rect = sprite.get_rect(
+            midbottom=(self.hitbox.centerx, self.hitbox.bottom + 9)
+        )
         tela.blit(sprite, sprite_rect)
 
         if debug:
